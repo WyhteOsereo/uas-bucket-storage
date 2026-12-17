@@ -304,3 +304,138 @@ export function getFolderDeleteStats(
   };
 }
 
+export interface BucketDashboardSummary {
+  bucket: BucketRecord;
+  folderCount: number;
+  fileCount: number;
+  totalBytes: number;
+}
+
+export interface FileFormatStat {
+  category: 'pdf' | 'docx' | 'xlsx' | 'jpg';
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface DashboardMetrics {
+  totalBuckets: number;
+  totalFolders: number;
+  totalFiles: number;
+  totalBytes: number;
+  bucketSummaries: BucketDashboardSummary[];
+  formatDistribution: FileFormatStat[];
+  recentFiles: SearchFileResult[];
+}
+
+export function computeDashboardMetrics(
+  buckets: BucketRecord[],
+  folders: FolderRecord[],
+  files: FileRecord[]
+): DashboardMetrics {
+  const folderCountByBucket = new Map<string, number>();
+  for (const folder of folders) {
+    folderCountByBucket.set(
+      folder.bucket_id,
+      (folderCountByBucket.get(folder.bucket_id) ?? 0) + 1
+    );
+  }
+
+  const fileCountByBucket = new Map<string, number>();
+  const bytesByBucket = new Map<string, number>();
+  const formatCounts: Record<'pdf' | 'docx' | 'xlsx' | 'jpg', number> = {
+    pdf: 0,
+    docx: 0,
+    xlsx: 0,
+    jpg: 0,
+  };
+
+  let totalBytes = 0;
+
+  for (const file of files) {
+    const size = Number(file.size_bytes) || 0;
+    totalBytes += size;
+    fileCountByBucket.set(
+      file.bucket_id,
+      (fileCountByBucket.get(file.bucket_id) ?? 0) + 1
+    );
+    bytesByBucket.set(
+      file.bucket_id,
+      (bytesByBucket.get(file.bucket_id) ?? 0) + size
+    );
+
+    const category = getFileCategory(file.name, file.mime_type);
+    if (category === 'pdf' || category === 'docx' || category === 'xlsx' || category === 'jpg') {
+      formatCounts[category] += 1;
+    }
+  }
+
+  const bucketSummaries: BucketDashboardSummary[] = buckets.map((bucket) => ({
+    bucket,
+    folderCount: folderCountByBucket.get(bucket.id) ?? 0,
+    fileCount: fileCountByBucket.get(bucket.id) ?? 0,
+    totalBytes: bytesByBucket.get(bucket.id) ?? 0,
+  }));
+
+  const totalFiles = files.length;
+  const formatDistribution: FileFormatStat[] = [
+    {
+      category: 'pdf',
+      label: 'PDF',
+      count: formatCounts.pdf,
+      percentage: totalFiles > 0 ? Math.round((formatCounts.pdf / totalFiles) * 100) : 0,
+    },
+    {
+      category: 'docx',
+      label: 'DOCX',
+      count: formatCounts.docx,
+      percentage: totalFiles > 0 ? Math.round((formatCounts.docx / totalFiles) * 100) : 0,
+    },
+    {
+      category: 'xlsx',
+      label: 'XLSX',
+      count: formatCounts.xlsx,
+      percentage: totalFiles > 0 ? Math.round((formatCounts.xlsx / totalFiles) * 100) : 0,
+    },
+    {
+      category: 'jpg',
+      label: 'JPG',
+      count: formatCounts.jpg,
+      percentage: totalFiles > 0 ? Math.round((formatCounts.jpg / totalFiles) * 100) : 0,
+    },
+  ];
+
+  const bucketMap = new Map(buckets.map((b) => [b.id, b]));
+  const sortedFiles = [...files].sort((a, b) => {
+    const timeA = Date.parse(a.created_at) || 0;
+    const timeB = Date.parse(b.created_at) || 0;
+    return timeB - timeA;
+  });
+
+  const recentFiles: SearchFileResult[] = sortedFiles.slice(0, 5).map((file) => {
+    const bucket = bucketMap.get(file.bucket_id);
+    const bucketName = bucket?.name ?? 'bucket-tidak-diketahui';
+    const trail = getFolderBreadcrumbs(file.folder_id, folders);
+    const folderPath = trail.map((f) => f.name).join(' / ');
+    const locationLabel = folderPath ? `${bucketName} / ${folderPath}` : bucketName;
+
+    return {
+      file,
+      bucketName,
+      folderPath,
+      locationLabel,
+    };
+  });
+
+  return {
+    totalBuckets: buckets.length,
+    totalFolders: folders.length,
+    totalFiles,
+    totalBytes,
+    bucketSummaries,
+    formatDistribution,
+    recentFiles,
+  };
+}
+
+

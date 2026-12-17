@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildStoragePath,
   collectFolderSubtreeLevels,
+  computeDashboardMetrics,
   formatBytes,
   getFileCategory,
   getFolderBreadcrumbs,
@@ -160,4 +161,50 @@ test('collectFolderSubtreeLevels and getFolderDeleteStats collect nested folders
   assert.deepEqual(stats.folderIds, ['f1', 'f2', 'f3']);
   assert.equal(stats.subfolderCount, 2);
   assert.equal(stats.fileCount, 2);
+});
+
+test('computeDashboardMetrics calculates KPIs, bucket summaries, format distribution, and top 5 recent files', () => {
+  const buckets: BucketRecord[] = [
+    { id: 'b1', name: 'bucket-akademik', description: 'Akademik', created_at: '2026-01-01T00:00:00Z' },
+    { id: 'b2', name: 'bucket-dosen', description: 'Dosen', created_at: '2026-01-02T00:00:00Z' },
+  ];
+  const folders: FolderRecord[] = [
+    { id: 'f1', bucket_id: 'b1', parent_id: null, name: 'Data', created_at: '2026-01-01T00:00:00Z' },
+  ];
+  const files: FileRecord[] = [
+    { id: '1', bucket_id: 'b1', folder_id: 'f1', name: 'a.pdf', storage_path: 'p1', mime_type: 'application/pdf', size_bytes: 1000, public_url: 'u1', created_at: '2026-01-01T01:00:00Z' },
+    { id: '2', bucket_id: 'b1', folder_id: null, name: 'b.docx', storage_path: 'p2', mime_type: '', size_bytes: 2000, public_url: 'u2', created_at: '2026-01-01T02:00:00Z' },
+    { id: '3', bucket_id: 'b2', folder_id: null, name: 'c.xlsx', storage_path: 'p3', mime_type: '', size_bytes: 3000, public_url: 'u3', created_at: '2026-01-01T03:00:00Z' },
+    { id: '4', bucket_id: 'b2', folder_id: null, name: 'd.jpeg', storage_path: 'p4', mime_type: 'image/jpeg', size_bytes: 4000, public_url: 'u4', created_at: '2026-01-01T04:00:00Z' },
+    { id: '5', bucket_id: 'b1', folder_id: null, name: 'e.pdf', storage_path: 'p5', mime_type: 'application/pdf', size_bytes: 500, public_url: 'u5', created_at: '2026-01-01T05:00:00Z' },
+    { id: '6', bucket_id: 'b2', folder_id: null, name: 'f.jpg', storage_path: 'p6', mime_type: 'image/jpeg', size_bytes: 500, public_url: 'u6', created_at: '2026-01-01T06:00:00Z' },
+  ];
+
+  const metrics = computeDashboardMetrics(buckets, folders, files);
+  assert.equal(metrics.totalBuckets, 2);
+  assert.equal(metrics.totalFolders, 1);
+  assert.equal(metrics.totalFiles, 6);
+  assert.equal(metrics.totalBytes, 11000);
+
+  assert.equal(metrics.bucketSummaries[0].folderCount, 1);
+  assert.equal(metrics.bucketSummaries[0].fileCount, 3);
+  assert.equal(metrics.bucketSummaries[0].totalBytes, 3500);
+  assert.equal(metrics.bucketSummaries[1].fileCount, 3);
+  assert.equal(metrics.bucketSummaries[1].totalBytes, 7500);
+
+  assert.deepEqual(
+    metrics.formatDistribution.map((item) => ({ label: item.label, count: item.count })),
+    [
+      { label: 'PDF', count: 2 },
+      { label: 'DOCX', count: 1 },
+      { label: 'XLSX', count: 1 },
+      { label: 'JPG', count: 2 },
+    ]
+  );
+
+  assert.equal(metrics.recentFiles.length, 5);
+  assert.deepEqual(
+    metrics.recentFiles.map((r) => r.file.id),
+    ['6', '5', '4', '3', '2']
+  );
 });

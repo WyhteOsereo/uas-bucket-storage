@@ -11,6 +11,7 @@ import {
 import type { BucketRecord, FolderRecord } from '../types/storage';
 
 interface TopHeaderProps {
+  activeView: 'dashboard' | 'bucket';
   activeBucket: BucketRecord | null;
   breadcrumbs: FolderRecord[];
   searchQuery: string;
@@ -24,6 +25,7 @@ interface TopHeaderProps {
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
+  activeView,
   activeBucket,
   breadcrumbs,
   searchQuery,
@@ -49,7 +51,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <Menu className="h-5 w-5" aria-hidden="true" />
           </button>
 
-          {activeBucket ? (
+          {activeView === 'dashboard' ? (
+            <div className="text-sm font-semibold text-slate-800">
+              Dashboard · Ringkasan
+            </div>
+          ) : activeBucket ? (
             <nav
               aria-label="Breadcrumb lokasi penyimpanan"
               className="flex items-center gap-1 min-w-0 flex-wrap text-sm"
@@ -125,7 +131,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
 
           {/* Tombol Aksi Bucket/Folder/Upload */}
-          {activeBucket && (
+          {activeView === 'bucket' && activeBucket && (
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
               <button
                 type="button"
@@ -160,7 +166,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       </div>
 
       {/* Deskripsi bucket aktif jika ada */}
-      {activeBucket?.description && !searchQuery.trim() && (
+      {activeView === 'bucket' && activeBucket?.description && !searchQuery.trim() && (
         <p className="mt-2 text-xs text-slate-500 truncate">
           {activeBucket.description}
         </p>

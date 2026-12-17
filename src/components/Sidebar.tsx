@@ -1,15 +1,17 @@
 import React from 'react';
-import { Database, HardDrive, Plus, X } from 'lucide-react';
+import { Database, HardDrive, LayoutGrid, Plus, X } from 'lucide-react';
 import type { BucketRecord, FileRecord } from '../types/storage';
 import { formatBytes } from '../utils/storageUtils';
 
 interface SidebarProps {
   buckets: BucketRecord[];
   files: FileRecord[];
+  activeView: 'dashboard' | 'bucket';
   activeBucketId: string | null;
   isLoading: boolean;
   isOpenMobile: boolean;
   onCloseMobile: () => void;
+  onSelectDashboard: () => void;
   onSelectBucket: (bucketId: string) => void;
   onOpenCreateBucket: () => void;
 }
@@ -17,10 +19,12 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   buckets,
   files,
+  activeView,
   activeBucketId,
   isLoading,
   isOpenMobile,
   onCloseMobile,
+  onSelectDashboard,
   onSelectBucket,
   onOpenCreateBucket,
 }) => {
@@ -77,8 +81,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
 
-      {/* Daftar Semua Bucket */}
-      <nav aria-label="Daftar bucket" className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+      {/* Navigasi Utama: Dashboard & Daftar Semua Bucket */}
+      <nav aria-label="Navigasi penyimpanan" className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+        <button
+          type="button"
+          onClick={() => {
+            onSelectDashboard();
+            onCloseMobile();
+          }}
+          aria-current={activeView === 'dashboard' ? 'page' : undefined}
+          className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600 mb-2 ${
+            activeView === 'dashboard'
+              ? 'bg-emerald-50 text-emerald-950 border border-emerald-200 font-semibold'
+              : 'text-slate-700 hover:bg-slate-50 border border-transparent font-medium'
+          }`}
+        >
+          <LayoutGrid
+            className={`h-4 w-4 shrink-0 ${
+              activeView === 'dashboard' ? 'text-emerald-700' : 'text-slate-400'
+            }`}
+            aria-hidden="true"
+          />
+          <span>Dashboard</span>
+        </button>
+
         <div className="px-2 pb-1.5 text-xs font-medium text-slate-500">
           Daftar Bucket ({buckets.length})
         </div>
@@ -98,7 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </p>
         ) : (
           buckets.map((bucket) => {
-            const isActive = bucket.id === activeBucketId;
+            const isActive = activeView === 'bucket' && bucket.id === activeBucketId;
             const count = fileCountByBucket.get(bucket.id) ?? 0;
 
             return (

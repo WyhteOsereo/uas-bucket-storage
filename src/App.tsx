@@ -1,5 +1,6 @@
 import React from 'react';
 import { ContentList } from './components/ContentList';
+import { DashboardView } from './components/DashboardView';
 import { DropUploadArea } from './components/DropUploadArea';
 import {
   CreateBucketModal,
@@ -38,6 +39,7 @@ export default function App() {
   const [buckets, setBuckets] = React.useState<BucketRecord[]>([]);
   const [folders, setFolders] = React.useState<FolderRecord[]>([]);
   const [files, setFiles] = React.useState<FileRecord[]>([]);
+  const [activeView, setActiveView] = React.useState<'dashboard' | 'bucket'>('dashboard');
   const [activeBucketId, setActiveBucketId] = React.useState<string | null>(null);
   const [activeFolderId, setActiveFolderId] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -157,18 +159,26 @@ export default function App() {
     [folders, activeBucketId]
   );
 
+  const handleSelectDashboard = () => {
+    setActiveView('dashboard');
+    setSearchQuery('');
+  };
+
   const handleSelectBucket = (bucketId: string) => {
+    setActiveView('bucket');
     setActiveBucketId(bucketId);
     setActiveFolderId(null);
     setSearchQuery('');
   };
 
   const handleSelectFolder = (folderId: string | null) => {
+    setActiveView('bucket');
     setActiveFolderId(folderId);
     setSearchQuery('');
   };
 
   const handleNavigateFromSearch = (bucketId: string, folderId: string | null) => {
+    setActiveView('bucket');
     setActiveBucketId(bucketId);
     setActiveFolderId(folderId);
     setSearchQuery('');
@@ -179,6 +189,7 @@ export default function App() {
     try {
       const created = await createBucket(name, description);
       setBuckets((prev) => [...prev, created]);
+      setActiveView('bucket');
       setActiveBucketId(created.id);
       setActiveFolderId(null);
       setSearchQuery('');
@@ -245,6 +256,9 @@ export default function App() {
       setFolders((prev) => prev.filter((f) => f.bucket_id !== targetBucket.id));
       setFiles((prev) => prev.filter((f) => f.bucket_id !== targetBucket.id));
       setActiveBucketId(remaining[0]?.id ?? null);
+      if (remaining.length === 0) {
+        setActiveView('dashboard');
+      }
       setActiveFolderId(null);
       setIsDeleteBucketOpen(false);
       pushToast('success', `Bucket "${targetBucket.name}" berhasil dihapus.`);
@@ -371,10 +385,12 @@ export default function App() {
       <Sidebar
         buckets={buckets}
         files={files}
+        activeView={activeView}
         activeBucketId={activeBucketId}
         isLoading={isLoading}
         isOpenMobile={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onSelectDashboard={handleSelectDashboard}
         onSelectBucket={handleSelectBucket}
         onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
       />
@@ -382,6 +398,7 @@ export default function App() {
       {/* Panel Kanan */}
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
         <TopHeader
+          activeView={activeView}
           activeBucket={activeBucket}
           breadcrumbs={breadcrumbs}
           searchQuery={searchQuery}
@@ -427,32 +444,66 @@ export default function App() {
             </div>
           )}
 
-          {activeBucket && !searchQuery.trim() && (
-            <DropUploadArea
-              targetPathLabel={targetPathLabel}
-              isUploading={isUploading}
-              onFilesSelected={(filesList) => void handleFilesSelected(filesList)}
-              onOpenPicker={triggerFilePicker}
+          {searchQuery.trim() !== '' ? (
+            <ContentList
+              isLoading={isLoading}
+              isSeedingBuckets={isSeedingBuckets}
+              buckets={buckets}
+              activeBucket={activeBucket}
+              currentFolders={currentFolders}
+              currentFiles={currentFiles}
+              searchQuery={searchQuery}
+              searchResults={searchResults}
+              onSeedStandardBuckets={() => void handleSeedStandardBuckets()}
+              onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
+              onEnterFolder={(folderId) => setActiveFolderId(folderId)}
+              onNavigateToLocation={handleNavigateFromSearch}
+              onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
+              onRequestDeleteFile={(file) => setFilePendingDelete(file)}
+              onClearSearch={() => setSearchQuery('')}
             />
-          )}
+          ) : activeView === 'dashboard' ? (
+            <DashboardView
+              buckets={buckets}
+              folders={folders}
+              files={files}
+              isLoading={isLoading}
+              isSeedingBuckets={isSeedingBuckets}
+              onSelectBucket={handleSelectBucket}
+              onNavigateToLocation={handleNavigateFromSearch}
+              onSeedStandardBuckets={() => void handleSeedStandardBuckets()}
+              onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
+            />
+          ) : (
+            <>
+              {activeBucket && (
+                <DropUploadArea
+                  targetPathLabel={targetPathLabel}
+                  isUploading={isUploading}
+                  onFilesSelected={(filesList) => void handleFilesSelected(filesList)}
+                  onOpenPicker={triggerFilePicker}
+                />
+              )}
 
-          <ContentList
-            isLoading={isLoading}
-            isSeedingBuckets={isSeedingBuckets}
-            buckets={buckets}
-            activeBucket={activeBucket}
-            currentFolders={currentFolders}
-            currentFiles={currentFiles}
-            searchQuery={searchQuery}
-            searchResults={searchResults}
-            onSeedStandardBuckets={() => void handleSeedStandardBuckets()}
-            onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
-            onEnterFolder={(folderId) => setActiveFolderId(folderId)}
-            onNavigateToLocation={handleNavigateFromSearch}
-            onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
-            onRequestDeleteFile={(file) => setFilePendingDelete(file)}
-            onClearSearch={() => setSearchQuery('')}
-          />
+              <ContentList
+                isLoading={isLoading}
+                isSeedingBuckets={isSeedingBuckets}
+                buckets={buckets}
+                activeBucket={activeBucket}
+                currentFolders={currentFolders}
+                currentFiles={currentFiles}
+                searchQuery={searchQuery}
+                searchResults={searchResults}
+                onSeedStandardBuckets={() => void handleSeedStandardBuckets()}
+                onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
+                onEnterFolder={(folderId) => setActiveFolderId(folderId)}
+                onNavigateToLocation={handleNavigateFromSearch}
+                onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
+                onRequestDeleteFile={(file) => setFilePendingDelete(file)}
+                onClearSearch={() => setSearchQuery('')}
+              />
+            </>
+          )}
         </main>
       </div>
 
