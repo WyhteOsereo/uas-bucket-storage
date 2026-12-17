@@ -1,0 +1,6 @@
+{
+  "name": "Bucket Storage",
+  "description": "Aplikasi web simulasi Cloud Bucket Storage untuk institusi pendidikan berbasis Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
