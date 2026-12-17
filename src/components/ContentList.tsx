@@ -78,6 +78,7 @@ interface ContentListProps {
   onOpenCreateBucket: () => void;
   onEnterFolder: (folderId: string) => void;
   onNavigateToLocation: (bucketId: string, folderId: string | null) => void;
+  onRequestDeleteFolder: (folder: FolderRecord) => void;
   onRequestDeleteFile: (file: FileRecord) => void;
   onClearSearch: () => void;
 }
@@ -95,6 +96,7 @@ export const ContentList: React.FC<ContentListProps> = ({
   onOpenCreateBucket,
   onEnterFolder,
   onNavigateToLocation,
+  onRequestDeleteFolder,
   onRequestDeleteFile,
   onClearSearch,
 }) => {
@@ -288,29 +290,46 @@ export const ContentList: React.FC<ContentListProps> = ({
         <ul className="divide-y divide-slate-100">
           {/* Daftar Folder */}
           {currentFolders.map((folder) => (
-            <li key={folder.id}>
+            <li
+              key={folder.id}
+              className="flex flex-col gap-3 px-5 py-3 transition-colors hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between"
+            >
               <button
                 type="button"
                 onClick={() => onEnterFolder(folder.id)}
-                className="w-full flex items-center justify-between gap-4 px-5 py-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-emerald-600"
+                className="flex flex-1 items-center gap-3 min-w-0 text-left rounded-lg focus-visible:outline-2 focus-visible:outline-emerald-600"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 border border-sky-100">
-                    <Folder className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">
-                      {folder.name}
-                    </p>
-                    <p className="text-xs text-slate-500 tabular-nums">
-                      Folder · {formatDateIndonesia(folder.created_at)}
-                    </p>
-                  </div>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 border border-sky-100">
+                  <Folder className="h-4 w-4" aria-hidden="true" />
                 </div>
-                <span className="text-xs font-medium text-slate-500 shrink-0">
-                  Buka folder
-                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {folder.name}
+                  </p>
+                  <p className="text-xs text-slate-500 tabular-nums">
+                    Folder · {formatDateIndonesia(folder.created_at)}
+                  </p>
+                </div>
               </button>
+
+              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <button
+                  type="button"
+                  onClick={() => onEnterFolder(folder.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+                >
+                  <span>Buka folder</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRequestDeleteFolder(folder)}
+                  aria-label={`Hapus folder ${folder.name}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 whitespace-nowrap"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hapus</span>
+                </button>
+              </div>
             </li>
           ))}
 

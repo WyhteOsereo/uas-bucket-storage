@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
-import type { BucketRecord, FileRecord } from '../types/storage';
+import type { BucketRecord, FileRecord, FolderRecord } from '../types/storage';
 import { validateBucketName, validateFolderName } from '../utils/storageUtils';
 
 interface CreateBucketModalProps {
@@ -384,6 +384,79 @@ export const DeleteFileModal: React.FC<DeleteFileModalProps> = ({
           >
             {isDeleting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>Hapus file</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface DeleteFolderModalProps {
+  folder: FolderRecord | null;
+  subfolderCount: number;
+  fileCount: number;
+  isDeleting: boolean;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}
+
+export const DeleteFolderModal: React.FC<DeleteFolderModalProps> = ({
+  folder,
+  subfolderCount,
+  fileCount,
+  isDeleting,
+  onClose,
+  onConfirm,
+}) => {
+  if (!folder) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-folder-title"
+    >
+      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <h2 id="delete-folder-title" className="text-base font-bold text-slate-900">
+              Hapus folder &ldquo;{folder.name}&rdquo;?
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+              Tindakan ini akan menghapus folder beserta{' '}
+              <span className="font-semibold text-slate-900 tabular-nums">
+                {subfolderCount} subfolder
+              </span>{' '}
+              dan{' '}
+              <span className="font-semibold text-slate-900 tabular-nums">
+                {fileCount} file
+              </span>{' '}
+              di dalamnya dari database dan storage secara permanen.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isDeleting}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={isDeleting}
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+          >
+            {isDeleting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            <span>Ya, hapus folder</span>
           </button>
         </div>
       </div>

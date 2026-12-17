@@ -2,6 +2,7 @@ import { isSupabaseConfigured, STORAGE_BUCKET_NAME, supabase } from '../lib/supa
 import type { BucketRecord, FileRecord, FolderRecord } from '../types/storage';
 import {
   buildStoragePath,
+  collectFolderSubtreeLevels,
   STANDARD_ACADEMIC_BUCKETS,
   validateAllowedFile,
   validateBucketName,
@@ -434,4 +435,81 @@ export async function deleteFileRecord(fileRecord: FileRecord): Promise<void> {
   if (dbErr) {
     throw new Error(`Gagal menghapus data file: ${dbErr.message}`);
   }
+}
+
+export async function deleteFolderRecord(folder: FolderRecord): Promise<string[]> {
+  if (!isSupabaseConfigured || !supabase) {
+    const sim = readSimState();
+    const levels = collectFolderSubtreeLevels(folder.id, sim.folders);
+    const deletedFolderIds = levels.flat();
+    const deletedSet = new Set(deletedFolderIds);
+
+    sim.files = sim.files.filter(
+      (f) => f.folder_id === null || !deletedSet.has(f.folder_id)
+    );
+    sim.folders = sim.folders.filter((f) => !deletedSet.has(f.id));
+    writeSimState(sim);
+    return deletedFolderIds;
+  }
+
+  const { data: bucketFolders, error: fetchFoldersErr } = await supabase
+    .from('folders')
+    .select('id, parent_id')
+    .eq('bucket_id', folder.bucket_id);
+
+  if (fetchFoldersErr) {
+    throw new Error(`Gagal membaca struktur folder: ${fetchFoldersErr.message}`);
+  }
+
+  const levels = collectFolderSubtreeLevels(
+    folder.id,
+    (bucketFolders ?? []) as Array<{ id: string; parent_id: string | null }>
+  );
+  const deletedFolderIds = levels.flat();
+
+  const { data: folderFiles, error: fetchFilesErr } = await supabase
+    .from('files')
+    .select('storage_path')
+    .in('folder_id', deletedFolderIds);
+
+  if (fetchFilesErr) {
+    throw new Error(`Gagal membaca file di dalam folder: ${fetchFilesErr.message}`);
+  }
+
+  const storagePaths = (folderFiles ?? [])
+    .map((f) => f.storage_path)
+    .filter((p): p is string => Boolean(p));
+
+  if (storagePaths.length > 0) {
+    const { error: removeStorageErr } = await supabase.storage
+      .from(STORAGE_BUCKET_NAME)
+      .remove(storagePaths);
+    if (removeStorageErr) {
+      throw new Error(`Gagal menghapus file dari storage: ${removeStorageErr.message}`);
+    }
+  }
+
+  const { error: delFilesErr } = await supabase
+    .from('files')
+    .delete()
+    .in('folder_id', deletedFolderIds);
+
+  if (delFilesErr) {
+    throw new Error(`Gagal menghapus metadata file di folder: ${delFilesErr.message}`);
+  }
+
+  // Delete deepest subfolders first up to the target folder
+  for (let i = levels.length - 1; i >= 0; i -= 1) {
+    const levelIds = levels[i];
+    if (levelIds.length === 0) continue;
+    const { error: delFolderErr } = await supabase
+      .from('folders')
+      .delete()
+      .in('id', levelIds);
+    if (delFolderErr) {
+      throw new Error(`Gagal menghapus folder: ${delFolderErr.message}`);
+    }
+  }
+
+  return deletedFolderIds;
 }

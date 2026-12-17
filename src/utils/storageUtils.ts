@@ -247,3 +247,60 @@ export function searchFilesWithLocation(
       };
     });
 }
+
+export function collectFolderSubtreeLevels(
+  rootFolderId: string,
+  folders: Pick<FolderRecord, 'id' | 'parent_id'>[]
+): string[][] {
+  const childrenByParent = new Map<string, string[]>();
+  for (const folder of folders) {
+    if (folder.parent_id) {
+      const list = childrenByParent.get(folder.parent_id) ?? [];
+      list.push(folder.id);
+      childrenByParent.set(folder.parent_id, list);
+    }
+  }
+
+  const visited = new Set<string>([rootFolderId]);
+  const levels: string[][] = [[rootFolderId]];
+  let currentLevel = [rootFolderId];
+
+  while (currentLevel.length > 0) {
+    const nextLevel: string[] = [];
+    for (const id of currentLevel) {
+      const children = childrenByParent.get(id) ?? [];
+      for (const childId of children) {
+        if (!visited.has(childId)) {
+          visited.add(childId);
+          nextLevel.push(childId);
+        }
+      }
+    }
+    if (nextLevel.length > 0) {
+      levels.push(nextLevel);
+    }
+    currentLevel = nextLevel;
+  }
+
+  return levels;
+}
+
+export function getFolderDeleteStats(
+  rootFolderId: string,
+  folders: Pick<FolderRecord, 'id' | 'parent_id'>[],
+  files: Pick<FileRecord, 'folder_id'>[]
+): { folderIds: string[]; subfolderCount: number; fileCount: number } {
+  const levels = collectFolderSubtreeLevels(rootFolderId, folders);
+  const folderIds = levels.flat();
+  const folderIdSet = new Set(folderIds);
+  const fileCount = files.filter(
+    (f) => f.folder_id !== null && folderIdSet.has(f.folder_id)
+  ).length;
+
+  return {
+    folderIds,
+    subfolderCount: Math.max(0, folderIds.length - 1),
+    fileCount,
+  };
+}
+

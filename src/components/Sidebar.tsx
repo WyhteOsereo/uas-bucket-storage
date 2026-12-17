@@ -138,11 +138,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </nav>
 
-      {/* Ringkasan Total Terpakai di Paling Bawah */}
-      <div className="border-t border-slate-200 bg-slate-50/80 px-4 py-3.5">
+      {/* Ringkasan Total Terpakai & Footer di Paling Bawah */}
+      <div className="border-t border-slate-200 bg-slate-50/80 px-4 py-3.5 space-y-1.5">
         <p className="text-xs text-slate-600 font-medium tabular-nums">
           Total terpakai: <span className="font-mono text-slate-900">{formatBytes(totalBytes)}</span> di{' '}
           <span className="font-mono text-slate-900">{buckets.length}</span> bucket
+        </p>
+        <p className="text-[11px] text-slate-400">
+          UAS Cloud Computing · Rasya Aqila Mahendra (241011701354)
         </p>
       </div>
     </div>
@@ -151,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden lg:block w-72 shrink-0 h-full">{sidebarBody}</aside>
+      <aside className="hidden lg:block w-80 shrink-0 h-full">{sidebarBody}</aside>
 
       {/* Mobile drawer */}
       {isOpenMobile && (
@@ -161,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative z-50 w-72 max-w-[85vw] h-full shadow-xl">
+          <aside className="relative z-50 w-80 max-w-[88vw] h-full shadow-xl">
             {sidebarBody}
           </aside>
         </div>

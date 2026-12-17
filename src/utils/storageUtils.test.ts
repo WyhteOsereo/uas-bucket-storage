@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildStoragePath,
+  collectFolderSubtreeLevels,
   formatBytes,
   getFileCategory,
   getFolderBreadcrumbs,
+  getFolderDeleteStats,
   searchFilesWithLocation,
   STANDARD_ACADEMIC_BUCKETS,
   validateAllowedFile,
@@ -137,4 +139,25 @@ test('getFolderBreadcrumbs and searchFilesWithLocation resolve hierarchy accurat
   assert.equal(searchResults.length, 1);
   assert.equal(searchResults[0].locationLabel, 'bucket-akademik / Data_Mahasiswa / Angkatan_2026');
   assert.equal(getFileCategory(files[0].name, files[0].mime_type), 'pdf');
+});
+
+test('collectFolderSubtreeLevels and getFolderDeleteStats collect nested folders and files', () => {
+  const folders: Pick<FolderRecord, 'id' | 'parent_id'>[] = [
+    { id: 'f1', parent_id: null },
+    { id: 'f2', parent_id: 'f1' },
+    { id: 'f3', parent_id: 'f2' },
+    { id: 'f4', parent_id: null },
+  ];
+  const files: Pick<FileRecord, 'folder_id'>[] = [
+    { folder_id: 'f1' },
+    { folder_id: 'f3' },
+    { folder_id: 'f4' },
+    { folder_id: null },
+  ];
+
+  assert.deepEqual(collectFolderSubtreeLevels('f1', folders), [['f1'], ['f2'], ['f3']]);
+  const stats = getFolderDeleteStats('f1', folders, files);
+  assert.deepEqual(stats.folderIds, ['f1', 'f2', 'f3']);
+  assert.equal(stats.subfolderCount, 2);
+  assert.equal(stats.fileCount, 2);
 });

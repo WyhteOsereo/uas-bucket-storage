@@ -6,6 +6,7 @@ import {
   CreateFolderModal,
   DeleteBucketModal,
   DeleteFileModal,
+  DeleteFolderModal,
 } from './components/Modals';
 import { Sidebar } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
@@ -16,6 +17,7 @@ import {
   createStandardAcademicBuckets,
   deleteBucket,
   deleteFileRecord,
+  deleteFolderRecord,
   fetchWorkspaceData,
   uploadFileToBucket,
 } from './services/storageService';
@@ -27,6 +29,7 @@ import type {
 } from './types/storage';
 import {
   getFolderBreadcrumbs,
+  getFolderDeleteStats,
   searchFilesWithLocation,
   validateAllowedFile,
 } from './utils/storageUtils';
@@ -46,11 +49,13 @@ export default function App() {
   const [isCreatingBucket, setIsCreatingBucket] = React.useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = React.useState(false);
   const [isDeletingBucket, setIsDeletingBucket] = React.useState(false);
+  const [isDeletingFolder, setIsDeletingFolder] = React.useState(false);
   const [isDeletingFile, setIsDeletingFile] = React.useState(false);
 
   const [isCreateBucketOpen, setIsCreateBucketOpen] = React.useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = React.useState(false);
   const [isDeleteBucketOpen, setIsDeleteBucketOpen] = React.useState(false);
+  const [folderPendingDelete, setFolderPendingDelete] = React.useState<FolderRecord | null>(null);
   const [filePendingDelete, setFilePendingDelete] = React.useState<FileRecord | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
@@ -325,6 +330,37 @@ export default function App() {
     }
   };
 
+  const folderDeleteStats = React.useMemo(() => {
+    if (!folderPendingDelete) {
+      return { folderIds: [] as string[], subfolderCount: 0, fileCount: 0 };
+    }
+    return getFolderDeleteStats(folderPendingDelete.id, folders, files);
+  }, [folderPendingDelete, folders, files]);
+
+  const handleConfirmDeleteFolder = async () => {
+    if (!folderPendingDelete) return;
+    const targetFolder = folderPendingDelete;
+    setIsDeletingFolder(true);
+    try {
+      const deletedIds = await deleteFolderRecord(targetFolder);
+      const deletedSet = new Set(deletedIds);
+      setFolders((prev) => prev.filter((f) => !deletedSet.has(f.id)));
+      setFiles((prev) =>
+        prev.filter((f) => f.folder_id === null || !deletedSet.has(f.folder_id))
+      );
+      if (activeFolderId && deletedSet.has(activeFolderId)) {
+        setActiveFolderId(targetFolder.parent_id);
+      }
+      setFolderPendingDelete(null);
+      pushToast('success', `Folder "${targetFolder.name}" berhasil dihapus.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal menghapus folder.';
+      pushToast('error', msg);
+    } finally {
+      setIsDeletingFolder(false);
+    }
+  };
+
   const triggerFilePicker = () => {
     fileInputRef.current?.click();
   };
@@ -413,6 +449,7 @@ export default function App() {
             onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
             onEnterFolder={(folderId) => setActiveFolderId(folderId)}
             onNavigateToLocation={handleNavigateFromSearch}
+            onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
             onRequestDeleteFile={(file) => setFilePendingDelete(file)}
             onClearSearch={() => setSearchQuery('')}
           />
@@ -442,6 +479,15 @@ export default function App() {
         isDeleting={isDeletingBucket}
         onClose={() => setIsDeleteBucketOpen(false)}
         onConfirm={handleConfirmDeleteBucket}
+      />
+
+      <DeleteFolderModal
+        folder={folderPendingDelete}
+        subfolderCount={folderDeleteStats.subfolderCount}
+        fileCount={folderDeleteStats.fileCount}
+        isDeleting={isDeletingFolder}
+        onClose={() => setFolderPendingDelete(null)}
+        onConfirm={handleConfirmDeleteFolder}
       />
 
       <DeleteFileModal
