@@ -8,6 +8,9 @@ import {
   DeleteBucketModal,
   DeleteFileModal,
   DeleteFolderModal,
+  EditBucketModal,
+  RenameFileModal,
+  RenameFolderModal,
 } from './components/Modals';
 import { Sidebar } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
@@ -20,6 +23,9 @@ import {
   deleteFileRecord,
   deleteFolderRecord,
   fetchWorkspaceData,
+  renameFileRecord,
+  renameFolder,
+  updateBucket,
   uploadFileToBucket,
 } from './services/storageService';
 import type {
@@ -49,14 +55,20 @@ export default function App() {
   const [isSeedingBuckets, setIsSeedingBuckets] = React.useState(false);
   const [isUploading, setIsUploading] = React.useState(false);
   const [isCreatingBucket, setIsCreatingBucket] = React.useState(false);
+  const [isUpdatingBucket, setIsUpdatingBucket] = React.useState(false);
   const [isCreatingFolder, setIsCreatingFolder] = React.useState(false);
+  const [isRenamingFolder, setIsRenamingFolder] = React.useState(false);
+  const [isRenamingFile, setIsRenamingFile] = React.useState(false);
   const [isDeletingBucket, setIsDeletingBucket] = React.useState(false);
   const [isDeletingFolder, setIsDeletingFolder] = React.useState(false);
   const [isDeletingFile, setIsDeletingFile] = React.useState(false);
 
   const [isCreateBucketOpen, setIsCreateBucketOpen] = React.useState(false);
+  const [isEditBucketOpen, setIsEditBucketOpen] = React.useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = React.useState(false);
   const [isDeleteBucketOpen, setIsDeleteBucketOpen] = React.useState(false);
+  const [folderPendingRename, setFolderPendingRename] = React.useState<FolderRecord | null>(null);
+  const [filePendingRename, setFilePendingRename] = React.useState<FileRecord | null>(null);
   const [folderPendingDelete, setFolderPendingDelete] = React.useState<FolderRecord | null>(null);
   const [filePendingDelete, setFilePendingDelete] = React.useState<FileRecord | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
@@ -228,6 +240,26 @@ export default function App() {
     }
   };
 
+  const handleUpdateBucket = async (
+    bucketId: string,
+    name: string,
+    description: string
+  ) => {
+    setIsUpdatingBucket(true);
+    try {
+      const updated = await updateBucket(bucketId, name, description);
+      setBuckets((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+      setIsEditBucketOpen(false);
+      pushToast('success', `Bucket "${updated.name}" berhasil diperbarui.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui bucket.';
+      pushToast('error', msg);
+      throw err;
+    } finally {
+      setIsUpdatingBucket(false);
+    }
+  };
+
   const handleCreateFolder = async (name: string) => {
     if (!activeBucket) return;
     setIsCreatingFolder(true);
@@ -242,6 +274,38 @@ export default function App() {
       throw err;
     } finally {
       setIsCreatingFolder(false);
+    }
+  };
+
+  const handleRenameFolder = async (folder: FolderRecord, newName: string) => {
+    setIsRenamingFolder(true);
+    try {
+      const updated = await renameFolder(folder, newName);
+      setFolders((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+      setFolderPendingRename(null);
+      pushToast('success', `Folder berhasil diubah namanya menjadi "${updated.name}".`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengubah nama folder.';
+      pushToast('error', msg);
+      throw err;
+    } finally {
+      setIsRenamingFolder(false);
+    }
+  };
+
+  const handleRenameFile = async (file: FileRecord, newName: string) => {
+    setIsRenamingFile(true);
+    try {
+      const updated = await renameFileRecord(file, newName);
+      setFiles((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+      setFilePendingRename(null);
+      pushToast('success', `File berhasil diubah namanya menjadi "${updated.name}".`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengubah nama file.';
+      pushToast('error', msg);
+      throw err;
+    } finally {
+      setIsRenamingFile(false);
     }
   };
 
@@ -405,6 +469,7 @@ export default function App() {
           onSearchChange={setSearchQuery}
           onSelectFolder={handleSelectFolder}
           onOpenNewFolder={() => setIsCreateFolderOpen(true)}
+          onOpenEditBucket={() => setIsEditBucketOpen(true)}
           onTriggerUpload={triggerFilePicker}
           onOpenDeleteBucket={() => setIsDeleteBucketOpen(true)}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
@@ -416,7 +481,7 @@ export default function App() {
           ref={fileInputRef}
           type="file"
           multiple
-          accept=".pdf,.docx,.xlsx,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg"
+          accept=".pdf,.docx,.xlsx,.jpg,.jpeg,.mp4,.webm,.mov,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/jpeg,video/mp4,video/webm,video/quicktime"
           className="sr-only"
           aria-label="Pilih file untuk diunggah"
           onChange={(e) => {
@@ -458,6 +523,8 @@ export default function App() {
               onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
               onEnterFolder={(folderId) => setActiveFolderId(folderId)}
               onNavigateToLocation={handleNavigateFromSearch}
+              onRequestRenameFolder={(folder) => setFolderPendingRename(folder)}
+              onRequestRenameFile={(file) => setFilePendingRename(file)}
               onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
               onRequestDeleteFile={(file) => setFilePendingDelete(file)}
               onClearSearch={() => setSearchQuery('')}
@@ -498,6 +565,8 @@ export default function App() {
                 onOpenCreateBucket={() => setIsCreateBucketOpen(true)}
                 onEnterFolder={(folderId) => setActiveFolderId(folderId)}
                 onNavigateToLocation={handleNavigateFromSearch}
+                onRequestRenameFolder={(folder) => setFolderPendingRename(folder)}
+                onRequestRenameFile={(file) => setFilePendingRename(file)}
                 onRequestDeleteFolder={(folder) => setFolderPendingDelete(folder)}
                 onRequestDeleteFile={(file) => setFilePendingDelete(file)}
                 onClearSearch={() => setSearchQuery('')}
@@ -515,12 +584,33 @@ export default function App() {
         onSubmit={handleCreateBucket}
       />
 
+      <EditBucketModal
+        bucket={isEditBucketOpen ? activeBucket : null}
+        isSubmitting={isUpdatingBucket}
+        onClose={() => setIsEditBucketOpen(false)}
+        onSubmit={handleUpdateBucket}
+      />
+
       <CreateFolderModal
         isOpen={isCreateFolderOpen}
         isSubmitting={isCreatingFolder}
         locationLabel={targetPathLabel}
         onClose={() => setIsCreateFolderOpen(false)}
         onSubmit={handleCreateFolder}
+      />
+
+      <RenameFolderModal
+        folder={folderPendingRename}
+        isSubmitting={isRenamingFolder}
+        onClose={() => setFolderPendingRename(null)}
+        onSubmit={handleRenameFolder}
+      />
+
+      <RenameFileModal
+        file={filePendingRename}
+        isSubmitting={isRenamingFile}
+        onClose={() => setFilePendingRename(null)}
+        onSubmit={handleRenameFile}
       />
 
       <DeleteBucketModal

@@ -4,6 +4,7 @@ import {
   Download,
   Folder,
   FolderOpen,
+  Pencil,
   Plus,
   SearchX,
   Trash2,
@@ -35,6 +36,8 @@ interface ContentListProps {
   onOpenCreateBucket: () => void;
   onEnterFolder: (folderId: string) => void;
   onNavigateToLocation: (bucketId: string, folderId: string | null) => void;
+  onRequestRenameFolder: (folder: FolderRecord) => void;
+  onRequestRenameFile: (file: FileRecord) => void;
   onRequestDeleteFolder: (folder: FolderRecord) => void;
   onRequestDeleteFile: (file: FileRecord) => void;
   onClearSearch: () => void;
@@ -53,6 +56,8 @@ export const ContentList: React.FC<ContentListProps> = ({
   onOpenCreateBucket,
   onEnterFolder,
   onNavigateToLocation,
+  onRequestRenameFolder,
+  onRequestRenameFile,
   onRequestDeleteFolder,
   onRequestDeleteFile,
   onClearSearch,
@@ -146,7 +151,7 @@ export const ContentList: React.FC<ContentListProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                <div className="flex items-center gap-2 flex-wrap justify-end shrink-0 self-end sm:self-center">
                   <a
                     href={file.public_url}
                     target="_blank"
@@ -157,6 +162,15 @@ export const ContentList: React.FC<ContentListProps> = ({
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Buka / Unduh</span>
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => onRequestRenameFile(file)}
+                    aria-label={`Ubah nama file ${file.name}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <span>Ubah nama</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onRequestDeleteFile(file)}
@@ -269,13 +283,22 @@ export const ContentList: React.FC<ContentListProps> = ({
                 </div>
               </button>
 
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <div className="flex items-center gap-2 flex-wrap justify-end shrink-0 self-end sm:self-center">
                 <button
                   type="button"
                   onClick={() => onEnterFolder(folder.id)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
                 >
                   <span>Buka folder</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRequestRenameFolder(folder)}
+                  aria-label={`Ubah nama folder ${folder.name}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+                >
+                  <Pencil className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  <span>Ubah nama</span>
                 </button>
                 <button
                   type="button"
@@ -314,7 +337,7 @@ export const ContentList: React.FC<ContentListProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <div className="flex items-center gap-2 flex-wrap justify-end shrink-0 self-end sm:self-center">
                 <a
                   href={file.public_url}
                   target="_blank"
@@ -325,6 +348,15 @@ export const ContentList: React.FC<ContentListProps> = ({
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Buka / Unduh</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => onRequestRenameFile(file)}
+                  aria-label={`Ubah nama file ${file.name}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 whitespace-nowrap"
+                >
+                  <Pencil className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                  <span>Ubah nama</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => onRequestDeleteFile(file)}

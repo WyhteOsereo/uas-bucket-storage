@@ -4,6 +4,7 @@ import {
   FileImage,
   FileSpreadsheet,
   FileText,
+  Film,
 } from 'lucide-react';
 import { getFileCategory } from '../utils/storageUtils';
 
@@ -37,6 +38,12 @@ export const FileTypeIcon: React.FC<FileTypeIconProps> = ({ fileName, mimeType }
       return (
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700 border border-amber-100">
           <FileImage className="h-4 w-4" aria-hidden="true" />
+        </div>
+      );
+    case 'video':
+      return (
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600 border border-purple-100">
+          <Film className="h-4 w-4" aria-hidden="true" />
         </div>
       );
     default:

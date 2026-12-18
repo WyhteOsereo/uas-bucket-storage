@@ -3,8 +3,10 @@ import type { BucketRecord, FileRecord, FolderRecord } from '../types/storage';
 import {
   buildStoragePath,
   collectFolderSubtreeLevels,
+  inferMimeType,
   STANDARD_ACADEMIC_BUCKETS,
   validateAllowedFile,
+  validateAndNormalizeRenamedFileName,
   validateBucketName,
   validateFolderName,
 } from '../utils/storageUtils';
@@ -153,6 +155,53 @@ export async function createBucket(
       throw new Error(`Bucket "${check.normalized}" sudah ada.`);
     }
     throw new Error(`Gagal membuat bucket: ${error.message}`);
+  }
+
+  return data as BucketRecord;
+}
+
+export async function updateBucket(
+  bucketId: string,
+  rawName: string,
+  rawDescription: string
+): Promise<BucketRecord> {
+  const check = validateBucketName(rawName);
+  if (!check.valid) {
+    throw new Error(check.error ?? 'Nama bucket tidak valid.');
+  }
+  const description = rawDescription.trim() || null;
+
+  if (!isSupabaseConfigured || !supabase) {
+    const sim = readSimState();
+    if (sim.buckets.some((b) => b.id !== bucketId && b.name === check.normalized)) {
+      throw new Error(`Bucket "${check.normalized}" sudah ada.`);
+    }
+    const index = sim.buckets.findIndex((b) => b.id === bucketId);
+    if (index === -1) {
+      throw new Error('Bucket tidak ditemukan.');
+    }
+    const updated: BucketRecord = {
+      ...sim.buckets[index],
+      name: check.normalized,
+      description,
+    };
+    sim.buckets[index] = updated;
+    writeSimState(sim);
+    return updated;
+  }
+
+  const { data, error } = await supabase
+    .from('buckets')
+    .update({ name: check.normalized, description })
+    .eq('id', bucketId)
+    .select()
+    .single();
+
+  if (error) {
+    if (error.code === '23505') {
+      throw new Error(`Bucket "${check.normalized}" sudah ada.`);
+    }
+    throw new Error(`Gagal memperbarui bucket: ${error.message}`);
   }
 
   return data as BucketRecord;
@@ -328,6 +377,115 @@ export async function createFolder(
   return data as FolderRecord;
 }
 
+export async function renameFolder(
+  folder: FolderRecord,
+  rawName: string
+): Promise<FolderRecord> {
+  const check = validateFolderName(rawName);
+  if (!check.valid) {
+    throw new Error(check.error ?? 'Nama folder tidak valid.');
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    const sim = readSimState();
+    const duplicate = sim.folders.some(
+      (f) =>
+        f.id !== folder.id &&
+        f.bucket_id === folder.bucket_id &&
+        f.parent_id === folder.parent_id &&
+        f.name.toLowerCase() === check.normalized.toLowerCase()
+    );
+    if (duplicate) {
+      throw new Error(`Folder "${check.normalized}" sudah ada di lokasi ini.`);
+    }
+    const index = sim.folders.findIndex((f) => f.id === folder.id);
+    if (index === -1) {
+      throw new Error('Folder tidak ditemukan.');
+    }
+    const updated: FolderRecord = {
+      ...sim.folders[index],
+      name: check.normalized,
+    };
+    sim.folders[index] = updated;
+    writeSimState(sim);
+    return updated;
+  }
+
+  let dupQuery = supabase
+    .from('folders')
+    .select('id')
+    .eq('bucket_id', folder.bucket_id)
+    .neq('id', folder.id)
+    .ilike('name', check.normalized);
+
+  dupQuery =
+    folder.parent_id === null
+      ? dupQuery.is('parent_id', null)
+      : dupQuery.eq('parent_id', folder.parent_id);
+
+  const { data: existingDup, error: dupErr } = await dupQuery;
+  if (dupErr) {
+    throw new Error(`Gagal memeriksa nama folder: ${dupErr.message}`);
+  }
+  if (existingDup && existingDup.length > 0) {
+    throw new Error(`Folder "${check.normalized}" sudah ada di lokasi ini.`);
+  }
+
+  const { data, error } = await supabase
+    .from('folders')
+    .update({ name: check.normalized })
+    .eq('id', folder.id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Gagal mengubah nama folder: ${error.message}`);
+  }
+
+  return data as FolderRecord;
+}
+
+export async function renameFileRecord(
+  fileRecord: FileRecord,
+  rawName: string
+): Promise<FileRecord> {
+  const check = validateAndNormalizeRenamedFileName(rawName, fileRecord.name);
+  if (!check.valid) {
+    throw new Error(check.error ?? 'Nama file tidak valid.');
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    const sim = readSimState();
+    const index = sim.files.findIndex((f) => f.id === fileRecord.id);
+    if (index === -1) {
+      throw new Error('File tidak ditemukan.');
+    }
+    const updated: FileRecord = {
+      ...sim.files[index],
+      name: check.normalized,
+    };
+    sim.files[index] = updated;
+    writeSimState(sim);
+    return updated;
+  }
+
+  const { data, error } = await supabase
+    .from('files')
+    .update({ name: check.normalized })
+    .eq('id', fileRecord.id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Gagal mengubah nama file: ${error.message}`);
+  }
+
+  return {
+    ...(data as FileRecord),
+    size_bytes: Number(data.size_bytes ?? fileRecord.size_bytes),
+  };
+}
+
 export async function uploadFileToBucket(params: {
   bucket: BucketRecord;
   folderId: string | null;
@@ -346,7 +504,7 @@ export async function uploadFileToBucket(params: {
     fileName: file.name,
   });
 
-  const mimeType = file.type || 'application/octet-stream';
+  const mimeType = inferMimeType(file.name, file.type);
 
   if (!isSupabaseConfigured || !supabase) {
     const sim = readSimState();

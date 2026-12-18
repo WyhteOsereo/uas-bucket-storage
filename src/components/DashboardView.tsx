@@ -28,11 +28,12 @@ interface DashboardViewProps {
   onOpenCreateBucket: () => void;
 }
 
-const FORMAT_BAR_COLORS: Record<'pdf' | 'docx' | 'xlsx' | 'jpg', string> = {
+const FORMAT_BAR_COLORS: Record<'pdf' | 'docx' | 'xlsx' | 'jpg' | 'video', string> = {
   pdf: 'bg-red-500',
   docx: 'bg-blue-600',
   xlsx: 'bg-emerald-600',
   jpg: 'bg-amber-500',
+  video: 'bg-purple-600',
 };
 
 export const DashboardView: React.FC<DashboardViewProps> = ({

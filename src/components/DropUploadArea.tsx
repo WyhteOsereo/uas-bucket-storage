@@ -70,7 +70,7 @@ export const DropUploadArea: React.FC<DropUploadAreaProps> = ({
         </p>
 
         <p className="text-xs text-slate-500">
-          Format yang diterima: PDF (.pdf), DOCX (.docx), XLSX (.xlsx), JPG (.jpg / .jpeg)
+          Format yang diterima: PDF (.pdf), DOCX (.docx), XLSX (.xlsx), JPG (.jpg / .jpeg), MP4 (.mp4), WEBM (.webm), MOV (.mov) · Maksimal 50 MB
         </p>
 
         <button

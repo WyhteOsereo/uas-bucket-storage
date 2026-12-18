@@ -3,6 +3,7 @@ import {
   ChevronRight,
   FolderPlus,
   Menu,
+  Pencil,
   Search,
   Trash2,
   Upload,
@@ -18,6 +19,7 @@ interface TopHeaderProps {
   onSearchChange: (value: string) => void;
   onSelectFolder: (folderId: string | null) => void;
   onOpenNewFolder: () => void;
+  onOpenEditBucket: () => void;
   onTriggerUpload: () => void;
   onOpenDeleteBucket: () => void;
   onOpenMobileSidebar: () => void;
@@ -32,6 +34,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onSearchChange,
   onSelectFolder,
   onOpenNewFolder,
+  onOpenEditBucket,
   onTriggerUpload,
   onOpenDeleteBucket,
   onOpenMobileSidebar,
@@ -140,6 +143,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               >
                 <FolderPlus className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
                 <span>Folder baru</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenEditBucket}
+                aria-label={`Edit bucket ${activeBucket.name}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-emerald-600 whitespace-nowrap shrink-0"
+              >
+                <Pencil className="h-4 w-4 text-slate-500 shrink-0" aria-hidden="true" />
+                <span>Edit</span>
               </button>
 
               <button

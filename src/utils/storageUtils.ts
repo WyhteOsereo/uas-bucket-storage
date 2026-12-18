@@ -14,13 +14,27 @@ export const STANDARD_ACADEMIC_BUCKETS: StandardBucketSpec[] = [
   { name: 'bucket-arsip', description: 'Penyimpanan arsip akademik' },
 ];
 
-export const ALLOWED_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.jpg', '.jpeg'] as const;
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
+
+export const ALLOWED_EXTENSIONS = [
+  '.pdf',
+  '.docx',
+  '.xlsx',
+  '.jpg',
+  '.jpeg',
+  '.mp4',
+  '.webm',
+  '.mov',
+] as const;
 
 export const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'image/jpeg',
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
 ]);
 
 export function validateBucketName(rawName: string): {
@@ -97,13 +111,97 @@ export function validateFolderName(rawName: string): {
   return { valid: true, normalized: trimmed };
 }
 
+export function validateAndNormalizeRenamedFileName(
+  rawName: string,
+  originalFileName: string
+): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const trimmed = rawName.trim();
+  if (!trimmed) {
+    return {
+      valid: false,
+      normalized: trimmed,
+      error: 'Nama file wajib diisi.',
+    };
+  }
+
+  if (/[/\\]/.test(trimmed) || trimmed === '.' || trimmed === '..') {
+    return {
+      valid: false,
+      normalized: trimmed,
+      error: 'Nama file tidak boleh mengandung karakter "/" atau "\\".',
+    };
+  }
+
+  const originalExt = getFileExtension(originalFileName);
+  let normalized = trimmed;
+
+  if (originalExt) {
+    if (trimmed.toLowerCase().endsWith(originalExt)) {
+      const basePart = trimmed.slice(0, trimmed.length - originalExt.length).trim();
+      if (!basePart) {
+        return {
+          valid: false,
+          normalized: trimmed,
+          error: 'Nama file wajib diisi sebelum ekstensi.',
+        };
+      }
+    } else {
+      normalized = `${trimmed}${originalExt}`;
+    }
+  }
+
+  if (normalized.length > 200) {
+    return {
+      valid: false,
+      normalized,
+      error: 'Nama file maksimal 200 karakter.',
+    };
+  }
+
+  return { valid: true, normalized };
+}
+
 export function getFileExtension(fileName: string): string {
   const lastDot = fileName.lastIndexOf('.');
   if (lastDot <= 0) return '';
   return fileName.slice(lastDot).toLowerCase();
 }
 
-export function validateAllowedFile(file: { name: string; type?: string }): {
+export function inferMimeType(fileName: string, providedType?: string): string {
+  if (providedType && providedType.trim() !== '') {
+    return providedType;
+  }
+  const ext = getFileExtension(fileName);
+  switch (ext) {
+    case '.pdf':
+      return 'application/pdf';
+    case '.docx':
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case '.xlsx':
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case '.jpg':
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.mp4':
+      return 'video/mp4';
+    case '.webm':
+      return 'video/webm';
+    case '.mov':
+      return 'video/quicktime';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
+export function validateAllowedFile(file: {
+  name: string;
+  type?: string;
+  size?: number;
+}): {
   valid: boolean;
   ext: string;
   error?: string;
@@ -115,7 +213,15 @@ export function validateAllowedFile(file: { name: string; type?: string }): {
     return {
       valid: false,
       ext,
-      error: `Format file "${file.name}" tidak didukung. Hanya menerima PDF (.pdf), DOCX (.docx), XLSX (.xlsx), dan JPG (.jpg / .jpeg).`,
+      error: `Format file "${file.name}" tidak didukung. Hanya menerima PDF (.pdf), DOCX (.docx), XLSX (.xlsx), JPG (.jpg / .jpeg), MP4 (.mp4), WEBM (.webm), dan MOV (.mov).`,
+    };
+  }
+
+  if (typeof file.size === 'number' && file.size > MAX_FILE_SIZE_BYTES) {
+    return {
+      valid: false,
+      ext,
+      error: `Ukuran file "${file.name}" (${formatBytes(file.size)}) melebihi batas maksimal 50 MB per file.`,
     };
   }
 
@@ -198,24 +304,38 @@ export function buildStoragePath(params: {
   return `${params.bucketName}/${ts}-${safeFile}`;
 }
 
-export type FileCategory = 'pdf' | 'docx' | 'xlsx' | 'jpg' | 'other';
+export type FileCategory = 'pdf' | 'docx' | 'xlsx' | 'jpg' | 'video' | 'other';
 
 export function getFileCategory(fileName: string, mimeType = ''): FileCategory {
   const ext = getFileExtension(fileName);
-  if (ext === '.pdf' || mimeType === 'application/pdf') return 'pdf';
+  const normalizedMime = mimeType.toLowerCase();
+  if (ext === '.pdf' || normalizedMime === 'application/pdf') return 'pdf';
   if (
     ext === '.docx' ||
-    mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    normalizedMime ===
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   ) {
     return 'docx';
   }
   if (
     ext === '.xlsx' ||
-    mimeType === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    normalizedMime ===
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   ) {
     return 'xlsx';
   }
-  if (ext === '.jpg' || ext === '.jpeg' || mimeType === 'image/jpeg') return 'jpg';
+  if (ext === '.jpg' || ext === '.jpeg' || normalizedMime === 'image/jpeg') return 'jpg';
+  if (
+    ext === '.mp4' ||
+    ext === '.webm' ||
+    ext === '.mov' ||
+    normalizedMime === 'video/mp4' ||
+    normalizedMime === 'video/webm' ||
+    normalizedMime === 'video/quicktime' ||
+    normalizedMime.startsWith('video/')
+  ) {
+    return 'video';
+  }
   return 'other';
 }
 
@@ -312,7 +432,7 @@ export interface BucketDashboardSummary {
 }
 
 export interface FileFormatStat {
-  category: 'pdf' | 'docx' | 'xlsx' | 'jpg';
+  category: 'pdf' | 'docx' | 'xlsx' | 'jpg' | 'video';
   label: string;
   count: number;
   percentage: number;
@@ -343,11 +463,12 @@ export function computeDashboardMetrics(
 
   const fileCountByBucket = new Map<string, number>();
   const bytesByBucket = new Map<string, number>();
-  const formatCounts: Record<'pdf' | 'docx' | 'xlsx' | 'jpg', number> = {
+  const formatCounts: Record<'pdf' | 'docx' | 'xlsx' | 'jpg' | 'video', number> = {
     pdf: 0,
     docx: 0,
     xlsx: 0,
     jpg: 0,
+    video: 0,
   };
 
   let totalBytes = 0;
@@ -365,7 +486,13 @@ export function computeDashboardMetrics(
     );
 
     const category = getFileCategory(file.name, file.mime_type);
-    if (category === 'pdf' || category === 'docx' || category === 'xlsx' || category === 'jpg') {
+    if (
+      category === 'pdf' ||
+      category === 'docx' ||
+      category === 'xlsx' ||
+      category === 'jpg' ||
+      category === 'video'
+    ) {
       formatCounts[category] += 1;
     }
   }
@@ -402,6 +529,12 @@ export function computeDashboardMetrics(
       label: 'JPG',
       count: formatCounts.jpg,
       percentage: totalFiles > 0 ? Math.round((formatCounts.jpg / totalFiles) * 100) : 0,
+    },
+    {
+      category: 'video',
+      label: 'VIDEO',
+      count: formatCounts.video,
+      percentage: totalFiles > 0 ? Math.round((formatCounts.video / totalFiles) * 100) : 0,
     },
   ];
 

@@ -8,9 +8,11 @@ import {
   getFileCategory,
   getFolderBreadcrumbs,
   getFolderDeleteStats,
+  MAX_FILE_SIZE_BYTES,
   searchFilesWithLocation,
   STANDARD_ACADEMIC_BUCKETS,
   validateAllowedFile,
+  validateAndNormalizeRenamedFileName,
   validateBucketName,
   validateFolderName,
 } from './storageUtils';
@@ -53,17 +55,52 @@ test('validateFolderName validates folder names safely', () => {
   assert.equal(validateFolderName('..').valid, false);
 });
 
-test('validateAllowedFile accepts PDF, DOCX, XLSX, JPG/JPEG and rejects others', () => {
+test('validateAndNormalizeRenamedFileName preserves original extension if omitted', () => {
+  const withoutExt = validateAndNormalizeRenamedFileName('Laporan_Revisi', 'laporan_lama.pdf');
+  assert.equal(withoutExt.valid, true);
+  assert.equal(withoutExt.normalized, 'Laporan_Revisi.pdf');
+
+  const withSameExt = validateAndNormalizeRenamedFileName('Video Kuliah 1.MP4', 'rekaman.mp4');
+  assert.equal(withSameExt.valid, true);
+  assert.equal(withSameExt.normalized, 'Video Kuliah 1.MP4');
+
+  const withDotInName = validateAndNormalizeRenamedFileName('Materi v1.2', 'materi.docx');
+  assert.equal(withDotInName.valid, true);
+  assert.equal(withDotInName.normalized, 'Materi v1.2.docx');
+
+  assert.equal(validateAndNormalizeRenamedFileName('   ', 'file.pdf').valid, false);
+  assert.equal(validateAndNormalizeRenamedFileName('.pdf', 'file.pdf').valid, false);
+  assert.equal(validateAndNormalizeRenamedFileName('bad/name', 'file.pdf').valid, false);
+});
+
+test('validateAllowedFile accepts PDF, DOCX, XLSX, JPG/JPEG, MP4, WEBM, MOV within 50 MB and rejects others', () => {
   assert.equal(validateAllowedFile({ name: 'Silabus.PDF' }).valid, true);
   assert.equal(validateAllowedFile({ name: 'Laporan.docx' }).valid, true);
   assert.equal(validateAllowedFile({ name: 'Nilai.xlsx' }).valid, true);
   assert.equal(validateAllowedFile({ name: 'Foto.jpg' }).valid, true);
   assert.equal(validateAllowedFile({ name: 'Kartu.JPEG' }).valid, true);
+  assert.equal(validateAllowedFile({ name: 'Kuliah.mp4', size: MAX_FILE_SIZE_BYTES }).valid, true);
+  assert.equal(validateAllowedFile({ name: 'Rekaman.WEBM', size: 1024 }).valid, true);
+  assert.equal(validateAllowedFile({ name: 'Demo.mov', size: 2048 }).valid, true);
+
+  const tooLarge = validateAllowedFile({
+    name: 'video_panjang.mp4',
+    size: MAX_FILE_SIZE_BYTES + 1,
+  });
+  assert.equal(tooLarge.valid, false);
+  assert.match(tooLarge.error ?? '', /50 MB/);
 
   assert.equal(validateAllowedFile({ name: 'catatan.txt' }).valid, false);
   assert.equal(validateAllowedFile({ name: 'banner.png' }).valid, false);
   assert.equal(validateAllowedFile({ name: 'arsip.zip' }).valid, false);
+  assert.equal(validateAllowedFile({ name: 'video.avi' }).valid, false);
   assert.equal(validateAllowedFile({ name: 'noext' }).valid, false);
+});
+
+test('getFileCategory identifies video files cleanly', () => {
+  assert.equal(getFileCategory('materi.mp4', ''), 'video');
+  assert.equal(getFileCategory('materi.WEBM', 'video/webm'), 'video');
+  assert.equal(getFileCategory('materi.mov', 'video/quicktime'), 'video');
 });
 
 test('formatBytes formats B, KB, and MB cleanly', () => {
@@ -178,19 +215,20 @@ test('computeDashboardMetrics calculates KPIs, bucket summaries, format distribu
     { id: '4', bucket_id: 'b2', folder_id: null, name: 'd.jpeg', storage_path: 'p4', mime_type: 'image/jpeg', size_bytes: 4000, public_url: 'u4', created_at: '2026-01-01T04:00:00Z' },
     { id: '5', bucket_id: 'b1', folder_id: null, name: 'e.pdf', storage_path: 'p5', mime_type: 'application/pdf', size_bytes: 500, public_url: 'u5', created_at: '2026-01-01T05:00:00Z' },
     { id: '6', bucket_id: 'b2', folder_id: null, name: 'f.jpg', storage_path: 'p6', mime_type: 'image/jpeg', size_bytes: 500, public_url: 'u6', created_at: '2026-01-01T06:00:00Z' },
+    { id: '7', bucket_id: 'b2', folder_id: null, name: 'g.mp4', storage_path: 'p7', mime_type: 'video/mp4', size_bytes: 1500, public_url: 'u7', created_at: '2026-01-01T07:00:00Z' },
   ];
 
   const metrics = computeDashboardMetrics(buckets, folders, files);
   assert.equal(metrics.totalBuckets, 2);
   assert.equal(metrics.totalFolders, 1);
-  assert.equal(metrics.totalFiles, 6);
-  assert.equal(metrics.totalBytes, 11000);
+  assert.equal(metrics.totalFiles, 7);
+  assert.equal(metrics.totalBytes, 12500);
 
   assert.equal(metrics.bucketSummaries[0].folderCount, 1);
   assert.equal(metrics.bucketSummaries[0].fileCount, 3);
   assert.equal(metrics.bucketSummaries[0].totalBytes, 3500);
-  assert.equal(metrics.bucketSummaries[1].fileCount, 3);
-  assert.equal(metrics.bucketSummaries[1].totalBytes, 7500);
+  assert.equal(metrics.bucketSummaries[1].fileCount, 4);
+  assert.equal(metrics.bucketSummaries[1].totalBytes, 9000);
 
   assert.deepEqual(
     metrics.formatDistribution.map((item) => ({ label: item.label, count: item.count })),
@@ -199,12 +237,13 @@ test('computeDashboardMetrics calculates KPIs, bucket summaries, format distribu
       { label: 'DOCX', count: 1 },
       { label: 'XLSX', count: 1 },
       { label: 'JPG', count: 2 },
+      { label: 'VIDEO', count: 1 },
     ]
   );
 
   assert.equal(metrics.recentFiles.length, 5);
   assert.deepEqual(
     metrics.recentFiles.map((r) => r.file.id),
-    ['6', '5', '4', '3', '2']
+    ['7', '6', '5', '4', '3']
   );
 });
